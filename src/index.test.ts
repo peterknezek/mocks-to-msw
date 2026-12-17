@@ -1,22 +1,15 @@
-import { describe, expect, it, vi } from "bun:test";
+import { afterAll, describe, expect, it, spyOn, vi } from "bun:test";
+import { http } from "msw";
+import { createMockHandler } from "./index.js";
 
-// Mock the msw module
-const mod = await import("msw");
-await vi.mock("msw", () => {
-  return {
-    ...mod,
-    // replace some exports
-    HttpResponse: { json: vi.fn() },
-    http: {
-      get: vi.fn((uri, handler) => handler()),
-      post: vi.fn((uri, handler) => handler()),
-    },
-  };
+// The handler runs at once and its result is returned, so the tests can await it.
+// Spies and not a mocked module, which would stay mocked in the other test files.
+const runAtOnce: any = (_uri: unknown, handler: () => unknown) => handler();
+const spies = [spyOn(http, "get").mockImplementation(runAtOnce), spyOn(http, "post").mockImplementation(runAtOnce)];
+
+afterAll(() => {
+  spies.forEach((spy) => spy.mockRestore());
 });
-
-// Imported after mocking so they bind to the mocked msw
-const { createMockHandler } = await import("./index.js");
-const { http } = await import("msw");
 
 describe("[createMockHandler] Parts of the module setup", () => {
   it("should return an object with a mock property", () => {
@@ -92,7 +85,7 @@ describe("[createMocksRequest] Mocks functionality", () => {
     await mock.get("/api/test", modifier);
 
     expect(modifier).toHaveBeenCalledTimes(1);
-    expect(modifier).toHaveBeenCalledWith(expected);
+    expect(modifier).toHaveBeenCalledWith(expected, expect.any(Function));
   });
 
   it("should log an info message when debug is true and the mock exists", async () => {

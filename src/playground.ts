@@ -32,3 +32,8 @@ mock.get<User>("/api/user", (user) => ({
   ...user,
   name: user.name.toUpperCase(),
 }));
+
+// Example with a whole response
+mock.get<User>("/api/user", (user, reply) => reply({ ...user, name: "" }, { status: 400 }));
+mock.get("/api/user", (_json, reply) => reply(undefined, { status: 401 }));
+// mock.get("/api/user", (_json, reply) => reply(undefined, { state: 401 })); // Error: no such option

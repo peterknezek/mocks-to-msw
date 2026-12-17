@@ -8,7 +8,7 @@ interface MockEntries {
   [key: string]: string;
 }
 
-const SUPPORTED_METHODS = ["GET", "POST", "PUT", "DELETE"];
+const SUPPORTED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
 function scanDirectory(dir: string, basePath: string, outputFile: string): MockEntries {
   const entries = fs.readdirSync(dir, { withFileTypes: true });
