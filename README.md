@@ -16,7 +16,8 @@ As developers, integrating mock data efficiently into a project using **MSW** (M
 
 - Type-safe mock handlers that ensure URLs are used with their correct HTTP methods
 - Support for asynchronous mock loading
-- Response modifiers to transform mock data
+- Response modifiers to transform mock data, and `reply` for another status, headers or a document
+- One handler for a whole API, where a function decides each response
 - Debug mode for development
 - URL origin configuration
 - Automatic mock file generation with type safety
@@ -42,6 +43,8 @@ Add this to your package.json scripts:
   }
 }
 ```
+
+Name each JSON file after its method: `GET`, `POST`, `PUT`, `PATCH` or `DELETE`.
 
 #### Project Structure
 
@@ -104,6 +107,60 @@ export const handlers = [
   })),
 ];
 ```
+
+### Changing a response
+
+A modifier gets the JSON of the mock and returns the JSON to send, with status 200:
+
+```ts
+mock.get("/client", (client) => ({ ...client, age: 17 }));
+```
+
+Its second argument, `reply(json, options)`, creates the whole response where the JSON alone is not enough:
+
+```ts
+// The JSON with another status
+mock.get("/client", (client, reply) => reply({ ...client, age: 17 }, { status: 400 }));
+
+// An empty body
+mock.get("/client", (_client, reply) => reply(undefined, { status: 401 }));
+
+// A document instead of the JSON
+mock.get("/terms", (_json, reply) =>
+  reply(undefined, { body: "<p>Terms</p>", headers: { "Content-Type": "text/html" } })
+);
+
+// Decided again for every request
+mock.get("/client", (client, reply) => (signedIn ? client : reply(undefined, { status: 401 })));
+```
+
+| Option    | Type                     | Description                                                    |
+| --------- | ------------------------ | -------------------------------------------------------------- |
+| `status`  | `number`                 | HTTP status, 200 by default.                                   |
+| `headers` | `Record<string, string>` | Headers of the response.                                       |
+| `body`    | `string \| Uint8Array`   | Sent instead of the JSON. Set its `Content-Type` in `headers`. |
+
+- The modifier gets a copy of the JSON for every request, so it may change it in place. It may be async.
+- An error thrown in a modifier is logged by MSW, and the request gets status 500.
+
+### One handler for a whole API
+
+`mock.get()` and the others need a mock file. `createAnswerHandler` takes every request to the given origins, with any method and path, and asks a function for the response:
+
+```ts
+import { createAnswerHandler } from "mocks-to-msw";
+
+export const handlers = [
+  mock.get("/client"),
+  // MSW uses the first handler that responds, so this one gets what is left
+  createAnswerHandler(["https://api.example.com"], ({ method, url }) => ({
+    status: 501,
+    json: { message: `No mock for ${method} ${new URL(url).pathname}` },
+  })),
+];
+```
+
+The function gets the `method`, the whole `url` and the `body` the app sent: the parsed JSON, or the text when it is not JSON. It may be async. It returns `{ status, json, headers, body }`, where only `status` is required, or `undefined` to leave the request to the next handler.
 
 ## Installation
 
