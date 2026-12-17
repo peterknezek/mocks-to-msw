@@ -140,7 +140,7 @@ mock.get("/client", (client, reply) => (signedIn ? client : reply(undefined, { s
 | `headers` | `Record<string, string>` | Headers of the response.                                       |
 | `body`    | `string \| Uint8Array`   | Sent instead of the JSON. Set its `Content-Type` in `headers`. |
 
-- The modifier gets a copy of the JSON for every request, so it may change it in place.
+- The modifier gets a copy of the JSON for every request, so it may change it in place. It may be async.
 - An error thrown in a modifier is logged by MSW, and the request gets status 500.
 
 ### One handler for a whole API

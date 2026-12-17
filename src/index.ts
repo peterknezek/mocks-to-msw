@@ -53,13 +53,25 @@ const toResponse = (json: unknown, { status = 200, headers, body }: ReplyOptions
 
 /**
  * Function that modifies the response data.
- * It returns the new JSON, or `reply(json, { status, headers, body })` for the whole response.
+ * It returns the new JSON, or `reply(json, { status, headers, body })` for the whole response. It may be async.
  */
 type ModifierFn<R> = (json: R, reply: ReplyFn) => any;
 
 type MockImport = Promise<{ default: any }>;
 
 type MocksRequestReturn = ReturnType<typeof http.get>;
+
+/**
+ * A copy, because a modifier may change the JSON in place and the next request reads it again.
+ * Generated mocks can always be copied; a handwritten one with a function cannot, and is passed as it is.
+ */
+const copyOf = (json: any) => {
+  try {
+    return structuredClone(json);
+  } catch {
+    return json;
+  }
+};
 
 const createMocksRequest =
   <P extends Path>(options: CreateMockHandlerOptions<P>) =>
@@ -84,9 +96,8 @@ const createMocksRequest =
         return HttpResponse.json(data);
       }
 
-      // The modifier gets a copy, because it may change the JSON in place and the next request reads it again.
-      // An error in it is left to MSW, which logs it and responds with 500.
-      const result = modifier(structuredClone(data), reply);
+      // An error in the modifier is left to MSW, which logs it and responds with 500.
+      const result = await modifier(copyOf(data), reply);
       return result instanceof Reply ? toResponse(result.json, result.options) : HttpResponse.json(result);
     };
 
@@ -285,6 +296,20 @@ export type AnswerRequest = (request: {
   body: unknown;
 }) => Answer | undefined | Promise<Answer | undefined>;
 
+/**
+ * The origin the way the browser writes it. Without a scheme, "localhost:3000" is still a valid URL,
+ * but its origin is the text "null", which would match nothing without a word.
+ */
+const parseOrigin = (text: string) => {
+  const origin = URL.canParse(text) ? new URL(text).origin : "null";
+  if (origin === "null") {
+    throw new TypeError(
+      `[mocks-to-msw] Invalid origin "${text}". Use the scheme, the domain and the port, such as "https://api.example.com".`
+    );
+  }
+  return origin;
+};
+
 const parseBody = (text: string): unknown => {
   try {
     return JSON.parse(text);
@@ -310,7 +335,7 @@ const parseBody = (text: string): unknown => {
  */
 export const createAnswerHandler = (origins: readonly string[], answer: AnswerRequest): MocksRequestReturn => {
   // Not "*": MSW would then take every request of the page for a handled one and never warn about it.
-  const anyOrigin = origins.map((origin) => new URL(origin).origin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
+  const anyOrigin = origins.map((origin) => parseOrigin(origin).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
 
   return http.all(new RegExp(`^(?:${anyOrigin})/`), async ({ request }) => {
     const found = await answer({

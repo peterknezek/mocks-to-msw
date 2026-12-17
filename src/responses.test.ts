@@ -41,6 +41,25 @@ describe("a modifier", () => {
     expect(JSON.parse((await send([mock.get("/client")])).text).tags).toEqual(["a"]);
   });
 
+  it("may be async", async () => {
+    const changed = await send([mock.get("/client", async ({ name }) => ({ name }))]);
+    expect([changed.status, changed.text]).toEqual([200, '{"name":"John"}']);
+
+    const replied = await send([mock.get("/client", async ({ name }, reply) => reply({ name }, { status: 400 }))]);
+    expect([replied.status, replied.text]).toEqual([400, '{"name":"John"}']);
+  });
+
+  it("gets a mock that cannot be copied as it is", async () => {
+    const { mock: handwritten } = createMockHandler({
+      mocks: { "/client/GET": json({ name: "John", greet: () => "Hi" }) },
+      origin,
+    });
+    const { status, text } = await send([
+      handwritten.get("/client", (client) => ({ ...client, said: client.greet() })),
+    ]);
+    expect([status, text]).toEqual([200, '{"name":"John","said":"Hi"}']);
+  });
+
   it("that throws fails with its own error, which MSW turns into a 500, and not as a missing mock", async () => {
     const handlers = [
       mock.get("/client", () => {
@@ -173,7 +192,10 @@ describe("createAnswerHandler", () => {
     expect(await handler.run({ request: new Request(url), requestId: "1" })).toBeNull();
   });
 
-  it("fails at once for an origin that is not a URL", () => {
-    expect(() => createAnswerHandler(["api.example.com"], () => undefined)).toThrow();
-  });
+  it.each(["api.example.com", "api.example.com:8080", "localhost:3000", "file:///mocks"])(
+    "fails at once for the origin %s",
+    (invalid) => {
+      expect(() => createAnswerHandler([origin, invalid], () => undefined)).toThrow(`Invalid origin "${invalid}"`);
+    }
+  );
 });
