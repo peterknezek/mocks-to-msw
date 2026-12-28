@@ -1,3 +1,26 @@
 [fmt]
 printWidth = 120
 trailingComma = "es5"
+
+[lint]
+typeAware = true
+typeCheck = true
+
+[lint.categories]
+correctness = "warn"
+
+# The JSON of a mock can have any shape, so `any` is a part of the public types
+[lint.rules]
+"@typescript-eslint/no-explicit-any" = "off"
+"@typescript-eslint/no-unsafe-argument" = "off"
+"@typescript-eslint/no-unsafe-assignment" = "off"
+"@typescript-eslint/no-unsafe-call" = "off"
+"@typescript-eslint/no-unsafe-member-access" = "off"
+"@typescript-eslint/no-unsafe-return" = "off"
+"@typescript-eslint/require-await" = "off"
+
+# msw's http.* is mocked in tests to return the resolver's promise,
+# so awaiting mock.get() etc. is intentional despite its declared type
+[[lint.overrides]]
+files = ["src/**/*.test.ts"]
+rules = { "@typescript-eslint/await-thenable" = "off" }
