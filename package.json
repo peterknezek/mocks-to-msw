@@ -22,7 +22,7 @@
   "scripts": {
     "dev": "bun test --watch",
     "build": "bun scripts/build.ts",
-    "lint": "bun check && oxlint --type-aware --deny-warnings src scripts",
+    "lint": "bun lint --max-warnings 0 src scripts",
     "format": "bun fmt",
     "format:check": "bun fmt --check",
     "test": "bun test --coverage",
@@ -54,10 +54,7 @@
     "msw": ">=2"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.4",
-    "oxlint": "^1.89.0",
-    "oxlint-tsgolint": "^7.0.2005",
-    "typescript": "^7.0.2"
+    "@types/bun": "^1.5.0"
   },
   "release": {
     "branches": [

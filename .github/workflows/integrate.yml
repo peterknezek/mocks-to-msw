@@ -25,16 +25,16 @@ jobs:
           bun-version-file: ".bun-version"
 
       - name: Install Dependencies
-        run: bun install --frozen-lockfile
+        run: bun ci
 
       - name: Check formatting
         run: bun run format:check
 
-      - name: Lint
+      - name: Type check and lint
         run: bun run lint
 
       - name: Test
         run: bun run test:ci
 
-      - name: Test build
+      - name: Build with type declarations
         run: bun run build

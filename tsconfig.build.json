@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "rootDir": "src",
-    "emitDeclarationOnly": true
-  },
-  "include": ["src/index.ts", "src/generate-mocks.ts"]
-}
